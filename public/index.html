@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Career Copilot — Intelligent Resume Analyzer</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Top Navigation Bar -->
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z" />
+          </svg>
+        </span>
+        <span class="brand-name">AI Career Copilot</span>
+        <span class="brand-tag">Resume Analyzer</span>
+      </div>
+      <div class="topbar-meta">
+        <span class="status-pill">Powered by Gemini AI</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- Hero Section -->
+    <section class="hero" aria-labelledby="hero-title">
+      <p class="eyebrow">Intelligent Resume Evaluation</p>
+      <h1 id="hero-title">Analyze your resume against any job description.</h1>
+      <p class="hero-subtitle">
+        Get an explainable match estimate, skill and keyword gap analysis, experience feedback, and a focused learning roadmap tailored to the role.
+      </p>
+    </section>
+
+    <!-- Analyzer Input Form -->
+    <form id="analyzerForm" class="analyzer-form" novalidate>
+      <!-- Role Context Card -->
+      <section class="card context-card" aria-labelledby="role-details-heading">
+        <div class="card-header-compact">
+          <h2 id="role-details-heading" class="section-label">Target Role Details</h2>
+          <span class="hint-text">Helps tailor skill and project feedback</span>
+        </div>
+        <div class="context-grid">
+          <div class="field-group">
+            <label for="jobTitle">
+              Job Title <span class="required-mark" aria-hidden="true">*</span>
+            </label>
+            <input
+              type="text"
+              id="jobTitle"
+              name="jobTitle"
+              maxlength="120"
+              placeholder="e.g., Junior AI/ML Engineer"
+              autocomplete="off"
+              aria-describedby="jobTitleError"
+              required
+            />
+            <p id="jobTitleError" class="field-error" role="alert" hidden></p>
+          </div>
+
+          <div class="field-group">
+            <label for="companyName">
+              Company Name <span class="optional-tag">(Optional)</span>
+            </label>
+            <input
+              type="text"
+              id="companyName"
+              name="companyName"
+              maxlength="120"
+              placeholder="e.g., Acme Technologies"
+              autocomplete="off"
+            />
+          </div>
+        </div>
+      </section>
+
+      <!-- Resume & Job Description Inputs -->
+      <div class="input-grid">
+        <section class="card input-card" aria-labelledby="resume-heading">
+          <div class="card-header">
+            <div class="card-title-group">
+              <span class="icon-badge icon-blue" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                  <polyline points="14 2 14 8 20 8" />
+                  <line x1="16" y1="13" x2="8" y2="13" />
+                  <line x1="16" y1="17" x2="8" y2="17" />
+                </svg>
+              </span>
+              <div>
+                <h2 id="resume-heading">Candidate Resume</h2>
+                <p class="card-subtitle">Upload a PDF or DOCX resume, or paste text manually</p>
+              </div>
+            </div>
+            <span id="resumeCount" class="char-counter">0 / 20,000</span>
+          </div>
+
+          <!-- Resume File Upload (PDF & DOCX, processed locally in browser) -->
+          <div class="upload-section">
+            <input
+              type="file"
+              id="resumeFile"
+              accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+              hidden
+            />
+
+            <div
+              id="resumeDropzone"
+              class="upload-zone"
+              role="region"
+              aria-label="Upload your resume file"
+              aria-describedby="uploadFormats"
+            >
+              <div class="upload-zone-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="17 8 12 3 7 8" />
+                  <line x1="12" y1="3" x2="12" y2="15" />
+                </svg>
+              </div>
+              <p class="upload-zone-title">Upload your resume</p>
+              <p class="upload-zone-subtitle">Drag and drop your resume here</p>
+              <p id="uploadFormats" class="upload-zone-formats">Supported formats: PDF, DOCX (max 5 MB)</p>
+              <button type="button" id="browseResumeBtn" class="btn-upload">
+                Browse Files
+              </button>
+            </div>
+
+            <div id="uploadedFileCard" class="uploaded-file-card" hidden>
+              <div class="uploaded-file-info">
+                <span id="uploadedFileBadge" class="file-type-badge" aria-hidden="true">PDF</span>
+                <div class="uploaded-file-details">
+                  <p id="uploadedFileName" class="uploaded-file-name"></p>
+                  <p id="uploadedFileMeta" class="uploaded-file-meta"></p>
+                </div>
+              </div>
+              <div class="uploaded-file-actions">
+                <button type="button" id="replaceFileBtn" class="btn-inline">Replace</button>
+                <button type="button" id="removeFileBtn" class="btn-inline btn-inline-danger" aria-label="Remove uploaded resume">Remove</button>
+              </div>
+            </div>
+
+            <div id="uploadStatus" class="upload-status" role="status" aria-live="polite" hidden></div>
+
+            <div class="input-divider" aria-hidden="true">
+              <span>OR · Paste your resume text manually</span>
+            </div>
+          </div>
+
+          <label for="resume" class="sr-only">Candidate Resume Text</label>
+          <textarea
+            id="resume"
+            name="resume"
+            maxlength="20000"
+            placeholder="Paste your full resume text here...&#10;&#10;Include:&#10;• Summary / objective&#10;• Technical skills&#10;• Work experience or internships&#10;• Projects (with tools & outcomes)&#10;• Education & certifications"
+            aria-describedby="resumeHelp resumeError"
+            required
+          ></textarea>
+          <div class="field-footer">
+            <span id="resumeHelp" class="hint-text">Minimum 50 characters recommended for accurate analysis.</span>
+            <p id="resumeError" class="field-error" role="alert" hidden></p>
+          </div>
+        </section>
+
+        <section class="card input-card" aria-labelledby="jd-heading">
+          <div class="card-header">
+            <div class="card-title-group">
+              <span class="icon-badge icon-indigo" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2" y="7" width="20" height="14" rx="2" ry="2" />
+                  <path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2" />
+                </svg>
+              </span>
+              <div>
+                <h2 id="jd-heading">Job Description</h2>
+                <p class="card-subtitle">Paste requirements, responsibilities, and qualifications</p>
+              </div>
+            </div>
+            <span id="jobDescCount" class="char-counter">0 / 15,000</span>
+          </div>
+
+          <label for="jobDesc" class="sr-only">Job Description Text</label>
+          <textarea
+            id="jobDesc"
+            name="jobDesc"
+            maxlength="15000"
+            placeholder="Paste the complete job description here...&#10;&#10;Include:&#10;• Role responsibilities&#10;• Required technical skills&#10;• Preferred qualifications&#10;• Education or experience expectations"
+            aria-describedby="jobDescHelp jobDescError"
+            required
+          ></textarea>
+          <div class="field-footer">
+            <span id="jobDescHelp" class="hint-text">Minimum 50 characters recommended for keyword matching.</span>
+            <p id="jobDescError" class="field-error" role="alert" hidden></p>
+          </div>
+        </section>
+      </div>
+
+      <!-- Action Bar -->
+      <div class="action-bar">
+        <p class="disclaimer-inline">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" y1="16" x2="12" y2="12" />
+            <line x1="12" y1="8" x2="12.01" y2="8" />
+          </svg>
+          Match scores are AI-generated estimates based on a transparent rubric — not official ATS scores.
+        </p>
+
+        <div class="action-buttons">
+          <button type="button" id="resetBtn" class="btn btn-secondary">
+            Clear &amp; Reset
+          </button>
+          <button type="submit" id="analyzeBtn" class="btn btn-primary">
+            <span class="btn-label">Analyze Resume</span>
+          </button>
+        </div>
+      </div>
+    </form>
+
+    <!-- Status / Feedback Banner -->
+    <div id="feedback" class="feedback-region" aria-live="polite"></div>
+
+    <!-- Pre-Analysis Overview Cards (Hidden once results render) -->
+    <section id="overviewSection" class="overview-grid" aria-label="What this analysis includes">
+      <div class="overview-card">
+        <span class="overview-step">01</span>
+        <h3>Explainable Match Score</h3>
+        <p>0–100 rubric estimate breaking down skill coverage, keyword alignment, experience, and education.</p>
+      </div>
+      <div class="overview-card">
+        <span class="overview-step">02</span>
+        <h3>Skill &amp; Keyword Gaps</h3>
+        <p>Side-by-side comparison of matching and missing technical skills and job-description keywords.</p>
+      </div>
+      <div class="overview-card">
+        <span class="overview-step">03</span>
+        <h3>Career Action Plan</h3>
+        <p>Specific resume edits, portfolio project ideas, and next learning steps grounded in your actual resume.</p>
+      </div>
+    </section>
+
+    <!-- Results Dashboard (Populated safely via app.js) -->
+    <section id="results" class="results" aria-label="Analysis Results" hidden></section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>Built by <strong>[Your Name]</strong> · ApnoAI AI/ML Internship Project</p>
+      <p class="footer-note">Avoid pasting sensitive IDs, passwords, or confidential company secrets.</p>
+    </div>
+  </footer>
+
+  <script src="./vendor/mammoth.browser.min.js" defer></script>
+  <script src="./app.js" defer></script>
+</body>
+</html>
