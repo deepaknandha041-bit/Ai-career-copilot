@@ -15,7 +15,7 @@ const LIMITS = {
 };
 
 const API_ENDPOINT = "/api/analyze";
-const REQUEST_TIMEOUT_MS = 35000;
+const REQUEST_TIMEOUT_MS = 55000;
 
 const UPLOAD_CONFIG = {
   maxBytes: 5 * 1024 * 1024, // 5 MB

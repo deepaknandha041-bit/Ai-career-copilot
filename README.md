@@ -121,7 +121,7 @@ Copy-Item .env.example .env.local
 
 ```env
 GEMINI_API_KEY=your_actual_gemini_api_key
-GEMINI_MODEL=gemini-3.8-flash
+GEMINI_MODEL=gemini-3.5-flash-lite
 ```
 
 > **Security:** Never commit `.env.local` or paste your API key into frontend code.
@@ -194,7 +194,7 @@ Returns `{ "analysis": { ...13 structured fields... }, "meta": { "model": "...",
 4. Keep the detected defaults (`vercel.json` automatically configures `outputDirectory: "public"` and `api/analyze.js`).
 5. Under **Environment Variables**, add:
    - `GEMINI_API_KEY` = your real Gemini API key
-   - `GEMINI_MODEL` = `gemini-3.8-flash` (optional)
+   - `GEMINI_MODEL` = `gemini-3.5-flash-lite` (optional)
 6. Click **Deploy** and open your generated `https://*.vercel.app` URL.
 7. Verify on the live site: run a test analysis, open DevTools (`F12` → Network) to confirm requests go only to `/api/analyze`, and confirm your API key never appears in browser source.
 

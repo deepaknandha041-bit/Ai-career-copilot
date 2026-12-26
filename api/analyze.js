@@ -9,7 +9,7 @@
    - Never logs personal resume text or API keys
    ═══════════════════════════════════════════════════ */
 
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import {
   ANALYSIS_RESPONSE_SCHEMA,
   SYSTEM_PROMPT,
@@ -22,7 +22,16 @@ import {
   validateAnalyzeRequest,
 } from "../utils/validation.js";
 
-const DEFAULT_MODEL = "gemini-3.8-flash";
+const DEFAULT_MODEL = "gemini-3.5-flash-lite";
+const FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-3.5-flash"];
+const PER_MODEL_TIMEOUT_MS = 20000;
+const TOTAL_BUDGET_MS = 48000;
+const MIN_ATTEMPT_BUDGET_MS = 4000;
+const LOW_THINKING_MODELS = new Set([
+  "gemini-3.6-flash",
+  "gemini-3.7-flash",
+  "gemini-3.8-flash",
+]);
 
 function sendJson(res, status, payload) {
   res.statusCode = status;
@@ -113,7 +122,24 @@ function mapGeminiError(error) {
     };
   }
 
-  if (status === 504 || message.includes("timeout") || message.includes("aborted")) {
+  if (
+    status === 503 ||
+    message.includes("high demand") ||
+    message.includes("unavailable") ||
+    message.includes("overloaded")
+  ) {
+    return {
+      status: 503,
+      error: "Gemini is experiencing temporary high demand. Please try again in a few seconds.",
+    };
+  }
+
+  if (
+    status === 504 ||
+    message.includes("timeout") ||
+    message.includes("aborted") ||
+    message.includes("deadline_exceeded")
+  ) {
     return {
       status: 504,
       error: "The AI analysis timed out. Please try again.",
@@ -124,6 +150,38 @@ function mapGeminiError(error) {
     status: 502,
     error: "Failed to complete AI analysis. Please try again shortly.",
   };
+}
+
+function isRetryableModelError(error) {
+  const status = Number(error?.status || error?.statusCode || 0);
+  const name = String(error?.name || "").toLowerCase();
+  const message = String(error?.message || "").toLowerCase();
+
+  if (status === 401 || status === 403 || status === 400) return false;
+  if (status === 404 || status === 429 || status === 500 || status === 502 || status === 503 || status === 504) {
+    return true;
+  }
+  return (
+    name === "aborterror" ||
+    message.includes("timeout") ||
+    message.includes("aborted") ||
+    message.includes("deadline_exceeded") ||
+    message.includes("high demand") ||
+    message.includes("unavailable") ||
+    message.includes("overloaded")
+  );
+}
+
+function buildModelCandidates(primaryModel) {
+  const seen = new Set();
+  const candidates = [];
+  for (const m of [primaryModel, ...FALLBACK_MODELS]) {
+    const trimmed = String(m || "").trim();
+    if (!trimmed || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    candidates.push(trimmed);
+  }
+  return candidates;
 }
 
 export default async function handler(req, res) {
@@ -159,24 +217,69 @@ export default async function handler(req, res) {
     });
   }
 
-  const model = (process.env.GEMINI_MODEL || DEFAULT_MODEL).trim();
+  const configuredModel = (process.env.GEMINI_MODEL || DEFAULT_MODEL).trim();
+  const candidates = buildModelCandidates(configuredModel);
   const contents = buildAnalysisContents(validation.data);
+  const deadline = Date.now() + TOTAL_BUDGET_MS;
+
+  let response = null;
+  let usedModel = configuredModel;
+  let lastError = null;
+
+  for (const candidateModel of candidates) {
+    const remainingMs = deadline - Date.now();
+    if (remainingMs < MIN_ATTEMPT_BUDGET_MS) break;
+
+    const attemptTimeoutMs = Math.min(PER_MODEL_TIMEOUT_MS, remainingMs);
+    const config = {
+      systemInstruction: SYSTEM_PROMPT,
+      responseMimeType: "application/json",
+      responseSchema: ANALYSIS_RESPONSE_SCHEMA,
+      temperature: 0.2,
+      maxOutputTokens: 4096,
+    };
+
+    if (LOW_THINKING_MODELS.has(candidateModel)) {
+      config.thinkingConfig = { thinkingLevel: ThinkingLevel.LOW };
+    }
+
+    try {
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          timeout: attemptTimeoutMs,
+          retryOptions: { attempts: 1 },
+        },
+      });
+
+      response = await ai.models.generateContent({
+        model: candidateModel,
+        contents,
+        config,
+      });
+      usedModel = candidateModel;
+      lastError = null;
+      break;
+    } catch (error) {
+      lastError = error;
+      // Log strictly non-PII diagnostic metadata (never log resume, JD, or API key).
+      console.error("[analyze] Gemini attempt failed:", {
+        model: candidateModel,
+        name: error?.name || "Error",
+        status: error?.status || error?.statusCode || null,
+      });
+      if (!isRetryableModelError(error)) {
+        break;
+      }
+    }
+  }
+
+  if (!response) {
+    const mapped = mapGeminiError(lastError);
+    return sendJson(res, mapped.status, { error: mapped.error });
+  }
 
   try {
-    const ai = new GoogleGenAI({ apiKey });
-
-    const response = await ai.models.generateContent({
-      model,
-      contents,
-      config: {
-        systemInstruction: SYSTEM_PROMPT,
-        responseMimeType: "application/json",
-        responseSchema: ANALYSIS_RESPONSE_SCHEMA,
-        temperature: 0.2,
-        maxOutputTokens: 4096,
-      },
-    });
-
     const rawText = typeof response?.text === "string" ? response.text : "";
     let parsed;
     try {
@@ -199,19 +302,18 @@ export default async function handler(req, res) {
     return sendJson(res, 200, {
       analysis: checked.data,
       meta: {
-        model,
+        model: usedModel,
         analyzedAt: new Date().toISOString(),
         disclaimer:
           "AI-generated estimate based on a transparent matching rubric; not an official ATS score.",
       },
     });
   } catch (error) {
-    // Log strictly non-PII diagnostic metadata (never log resume, JD, or API key).
-    console.error("[analyze] Gemini request failed:", {
+    console.error("[analyze] Unexpected response handling error:", {
       name: error?.name || "Error",
-      status: error?.status || error?.statusCode || null,
     });
-    const mapped = mapGeminiError(error);
-    return sendJson(res, mapped.status, { error: mapped.error });
+    return sendJson(res, 502, {
+      error: "Failed to complete AI analysis. Please try again shortly.",
+    });
   }
 }

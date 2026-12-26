@@ -97,5 +97,5 @@ server.listen(PORT, HOST, () => {
     process.env.GEMINI_API_KEY !== "your_gemini_api_key_here";
   console.log(`\nAI Career Copilot local server ready at http://${HOST}:${PORT}`);
   console.log(`GEMINI_API_KEY loaded: ${hasKey ? "Yes" : "No (check .env.local)"}`);
-  console.log(`GEMINI_MODEL: ${process.env.GEMINI_MODEL || "gemini-3.8-flash"}\n`);
+  console.log(`GEMINI_MODEL: ${process.env.GEMINI_MODEL || "gemini-3.5-flash-lite"}\n`);
 });
